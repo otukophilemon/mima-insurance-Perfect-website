@@ -34,7 +34,7 @@ export async function POST(request: Request) {
         .from('payments')
         .select('*')
         .eq('checkout_request_id', checkoutRequestId)
-        .single();
+        .maybeSingle();
 
       if (fetchError || !payment) {
         console.error('Payment record not found for:', checkoutRequestId, fetchError);
