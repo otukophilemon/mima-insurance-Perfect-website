@@ -21,6 +21,8 @@ async function getAccessToken(): Promise<string> {
   );
 
   if (!res.ok) {
+    const errText = await res.text();
+    console.error('M-Pesa OAuth error:', errText);
     throw new Error('Failed to get M-Pesa access token');
   }
 
@@ -93,21 +95,41 @@ export async function POST(request: Request) {
       );
     }
 
+    console.log('STK Push success:', JSON.stringify(stkData));
+
     // Get the currently logged-in user (if any)
     const supabase = await createServerClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     // Save pending payment to Supabase
-    await adminSupabase.from('payments').insert({
-      user_id: user?.id || null,
-      checkout_request_id: stkData.CheckoutRequestID,
-      amount: amount,
-      phone: normalizedPhone,
-      method: 'mpesa',
-      status: 'pending',
-      notes: policyNumber ? `Policy: ${policyNumber}` : null,
-      reference: stkData.CheckoutRequestID,
-    });
+    const { data: insertedRow, error: insertError } = await adminSupabase
+      .from('payments')
+      .insert({
+        user_id: user?.id || null,
+        checkout_request_id: stkData.CheckoutRequestID,
+        amount: amount,
+        phone: normalizedPhone,
+        method: 'mpesa',
+        status: 'pending',
+        notes: policyNumber ? `Policy: ${policyNumber}` : null,
+        reference: stkData.CheckoutRequestID,
+      })
+      .select()
+      .single();
+
+    if (insertError) {
+      console.error('Payment insert failed:', JSON.stringify(insertError));
+      return NextResponse.json(
+        {
+          error: 'Payment record could not be saved',
+          detail: insertError.message,
+          code: insertError.code,
+        },
+        { status: 500 }
+      );
+    }
+
+    console.log('Payment row inserted:', JSON.stringify(insertedRow));
 
     return NextResponse.json({
       checkoutRequestId: stkData.CheckoutRequestID,
