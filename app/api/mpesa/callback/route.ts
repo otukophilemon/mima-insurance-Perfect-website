@@ -30,29 +30,37 @@ export async function POST(request: Request) {
       const phone = getItem('PhoneNumber');
 
       // Look up the pending payment
-      const { data: payment } = await adminSupabase
+      const { data: payment, error: fetchError } = await adminSupabase
         .from('payments')
         .select('*')
         .eq('checkout_request_id', checkoutRequestId)
         .single();
 
-      if (payment) {
-        // Verify amount matches what we stored
-        if (Number(amount) !== Number(payment.amount)) {
-          console.error('Amount mismatch:', amount, payment.amount);
-          await adminSupabase
-            .from('payments')
-            .update({ status: 'amount_mismatch' })
-            .eq('checkout_request_id', checkoutRequestId);
-        } else {
-          await adminSupabase
-            .from('payments')
-            .update({
-              status: 'paid',
-              mpesa_receipt: receipt,
-              paid_at: new Date().toISOString(),
-            })
-            .eq('checkout_request_id', checkoutRequestId);
+      if (fetchError || !payment) {
+        console.error('Payment record not found for:', checkoutRequestId, fetchError);
+        return NextResponse.json({ ResultCode: 0, ResultDesc: 'Accepted' });
+      }
+
+      // Verify amount matches what we stored
+      if (Number(amount) !== Number(payment.amount)) {
+        console.error('Amount mismatch:', amount, payment.amount);
+        await adminSupabase
+          .from('payments')
+          .update({ status: 'amount_mismatch' })
+          .eq('checkout_request_id', checkoutRequestId);
+      } else {
+        const { error: updateError } = await adminSupabase
+          .from('payments')
+          .update({
+            status: 'paid',
+            mpesa_receipt: receipt,
+            reference: receipt, // sync with existing reference column
+            paid_at: new Date().toISOString(),
+          })
+          .eq('checkout_request_id', checkoutRequestId);
+
+        if (updateError) {
+          console.error('Callback DB update error:', updateError);
         }
       }
     } else {
