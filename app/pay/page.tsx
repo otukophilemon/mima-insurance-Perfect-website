@@ -1,4 +1,7 @@
 // app/pay/page.tsx
+'use client';
+
+import { useState, FormEvent } from 'react';
 import Link from 'next/link';
 import {
   CreditCard,
@@ -8,20 +11,14 @@ import {
   Phone,
   ArrowRight,
   Building2,
+  Loader2,
+  ShieldCheck,
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { COMPANY } from '@/data/company';
-import type { Metadata } from 'next';
 
-export const metadata: Metadata = {
-  title: 'Pay Your Premium | M-Pesa Payment | MIMA Insurance Brokers',
-  description:
-    'Pay your insurance premium securely via M-Pesa Paybill. Simple, fast, and reliable payment for all MIMA Insurance Brokers policies.',
-};
-
-// UPDATE THIS with MIMA's actual Paybill number
-const PAYBILL_NUMBER = '843516'; // Placeholder — replace with MIMA's real Paybill
+const PAYBILL_NUMBER = '843516'; // Update when you have MIMA's real production Paybill
 
 const STEPS = [
   {
@@ -57,6 +54,49 @@ const STEPS = [
 ];
 
 export default function PayPage() {
+  const [phone, setPhone] = useState('');
+  const [amount, setAmount] = useState('');
+  const [policyNumber, setPolicyNumber] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [successMsg, setSuccessMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handleStkPush = async (e: FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setSuccessMsg('');
+    setErrorMsg('');
+
+    try {
+      const res = await fetch('/api/mpesa/stkpush', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone,
+          amount: Number(amount),
+          policyNumber,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to initiate M-Pesa payment');
+      }
+
+      setSuccessMsg(
+        'Payment prompt sent! Check your phone and enter your M-Pesa PIN to complete the payment.'
+      );
+      setPhone('');
+      setAmount('');
+      setPolicyNumber('');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
@@ -78,20 +118,121 @@ export default function PayPage() {
         </div>
       </section>
 
-      {/* Paybill Card */}
+      {/* Interactive STK Push Card */}
       <section className="py-12 -mt-12">
         <div className="max-w-4xl mx-auto px-6">
-          <div className="bg-white rounded-3xl shadow-xl p-8 md:p-10 border-t-4 border-[#dc2626]">
+          <div className="bg-white rounded-3xl shadow-xl p-8 md:p-10 border-t-4 border-green-500 mb-8">
             <div className="flex items-start gap-4 mb-6">
               <div className="w-16 h-16 rounded-2xl bg-green-500 flex items-center justify-center flex-shrink-0">
                 <Smartphone className="text-white" size={32} />
               </div>
               <div>
                 <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-1">
-                  MIMA Paybill Number
+                  Instant M-Pesa Prompt
                 </h2>
                 <p className="text-gray-600 text-sm">
-                  Use this number to pay any MIMA Insurance premium
+                  Enter your details below and receive the M-Pesa prompt directly on your phone.
+                </p>
+              </div>
+            </div>
+
+            {successMsg && (
+              <div className="mb-6 bg-green-50 border border-green-200 rounded-2xl p-4 flex items-start gap-3 text-green-800 text-sm">
+                <CheckCircle className="flex-shrink-0 mt-0.5" size={18} />
+                <div>{successMsg}</div>
+              </div>
+            )}
+
+            {errorMsg && (
+              <div className="mb-6 bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-3 text-red-800 text-sm">
+                <AlertCircle className="flex-shrink-0 mt-0.5" size={18} />
+                <div>{errorMsg}</div>
+              </div>
+            )}
+
+            <form onSubmit={handleStkPush} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
+                    M-Pesa Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="e.g. 0712345678 or 254712345678"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
+                    Policy Number
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={policyNumber}
+                    onChange={(e) => setPolicyNumber(e.target.value)}
+                    placeholder="e.g. MIMA-123456"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
+                  Amount (KES)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="e.g. 5000"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white font-bold rounded-xl transition-all shadow-md text-base"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="animate-spin" size={20} />
+                    Sending M-Pesa Prompt...
+                  </>
+                ) : (
+                  <>
+                    <Smartphone size={20} />
+                    Send M-Pesa Payment Prompt
+                  </>
+                )}
+              </button>
+
+              <p className="text-xs text-gray-500 text-center flex items-center justify-center gap-1 pt-2">
+                <ShieldCheck size={14} className="text-green-600" />
+                Secured by Safaricom Daraja. You will enter your PIN on your phone.
+              </p>
+            </form>
+          </div>
+
+          {/* Manual Paybill Card */}
+          <div className="bg-white rounded-3xl shadow-xl p-8 md:p-10 border-t-4 border-[#dc2626]">
+            <div className="flex items-start gap-4 mb-6">
+              <div className="w-16 h-16 rounded-2xl bg-[#dc2626] flex items-center justify-center flex-shrink-0">
+                <CreditCard className="text-white" size={32} />
+              </div>
+              <div>
+                <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-1">
+                  Or Pay Manually via Paybill
+                </h2>
+                <p className="text-gray-600 text-sm">
+                  Use this number to pay any MIMA Insurance premium directly from your phone menu
                 </p>
               </div>
             </div>
@@ -130,10 +271,10 @@ export default function PayPage() {
               Step-by-Step Guide
             </span>
             <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-              How to Pay via M-Pesa
+              How to Pay Manually via M-Pesa
             </h2>
             <p className="text-lg text-gray-600">
-              Follow these simple steps to pay your premium
+              Follow these simple steps to pay your premium from your phone
             </p>
           </div>
 
@@ -179,7 +320,7 @@ export default function PayPage() {
                   Instant Confirmation
                 </h3>
                 <p className="text-gray-700">
-                  You'll receive an M-Pesa SMS confirming your payment immediately.
+                  You&apos;ll receive an M-Pesa SMS confirming your payment immediately.
                   Save this message as proof of payment.
                 </p>
               </div>
@@ -205,7 +346,7 @@ export default function PayPage() {
                   Need Help?
                 </h3>
                 <p className="text-gray-700 mb-3">
-                  If your payment isn't reflected within 24 hours, contact us:
+                  If your payment isn&apos;t reflected within 24 hours, contact us:
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <a
@@ -233,7 +374,7 @@ export default function PayPage() {
       <section className="bg-gradient-to-r from-[#1e3a8a] to-[#1e40af] text-white py-16">
         <div className="max-w-4xl mx-auto px-6 text-center">
           <h2 className="text-3xl md:text-4xl font-bold mb-4">
-            Don't Have a Policy Yet?
+            Don&apos;t Have a Policy Yet?
           </h2>
           <p className="text-lg text-blue-100 mb-8">
             Get a free quote and start protecting what matters most.
