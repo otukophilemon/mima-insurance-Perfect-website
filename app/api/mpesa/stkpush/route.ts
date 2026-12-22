@@ -94,12 +94,14 @@ export async function POST(request: Request) {
 
     // Save pending payment to Supabase
     await adminSupabase.from('payments').insert({
-      checkout_request_id: stkData.CheckoutRequestID,
-      policy_number: policyNumber || null,
-      amount: amount,
-      phone: normalizedPhone,
-      status: 'pending',
-    });
+  checkout_request_id: stkData.CheckoutRequestID,
+  amount: amount,
+  phone: normalizedPhone,
+  method: 'mpesa',
+  status: 'pending',
+  notes: policyNumber ? `Policy: ${policyNumber}` : null,
+  reference: stkData.CheckoutRequestID,
+});
 
     return NextResponse.json({
       checkoutRequestId: stkData.CheckoutRequestID,
