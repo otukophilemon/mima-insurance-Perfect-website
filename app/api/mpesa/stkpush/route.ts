@@ -93,7 +93,7 @@ export async function POST(request: Request) {
     }
 
     // Save pending payment to Supabase
-    await adminSupabase.from('payments').insert({
+   await adminSupabase.from('payments').insert({
   checkout_request_id: stkData.CheckoutRequestID,
   amount: amount,
   phone: normalizedPhone,
